@@ -1,5 +1,6 @@
 """app.py - Gradio UI: chat with Sage on the left; plan, ticks, remaining work and tests on the right."""
 import html
+import os
 import re
 import time
 
@@ -283,7 +284,7 @@ def view(o, reset_boxes=False, fill=None, tab=None):
     phase = o.phase if o else "intake"
     export = None
     if o and o.plan:
-        export = "/tmp/session.json"
+        export = f"/tmp/session_{id(o)}.json"
         with open(export, "w") as f:
             f.write(o.export())
     d = dict(state=o, chat=chat_html(o), upload_status=material_html(o),
@@ -485,4 +486,5 @@ with gr.Blocks(title="Study Sprint with Sage") as demo:
     restart.click(lambda: view(None, reset_boxes=True) + [None], None, OUTS + [upload])
 
 if __name__ == "__main__":
-    demo.queue().launch()
+    # Works locally, on Hugging Face Spaces (port 7860) and on Render (PORT is set by the platform)
+    demo.queue().launch(server_name="0.0.0.0", server_port=int(os.environ.get("PORT", 7860)))

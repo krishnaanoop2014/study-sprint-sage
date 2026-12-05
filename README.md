@@ -81,9 +81,13 @@ Run the tests (no API key needed, the LLM is mocked):
 pip install pytest && python -m pytest -q
 ```
 
-## Deploy on Hugging Face Spaces
+## Deploy for free on Render
 
-Create a Gradio Space, upload these files, and add `GROQ_API_KEY` under *Settings → Secrets*. Never commit the key.
+1. Render → New → **Web Service** → connect this GitHub repo.
+2. Runtime **Python 3**, build command `pip install -r requirements.txt`, start command `python app.py`, instance type **Free**.
+3. Add an environment variable `GROQ_API_KEY` (never commit the key) and, optionally, `PYTHON_VERSION` = `3.12.7`.
+
+Free Render services sleep after 15 minutes without visitors, so the first page load can take about a minute. The same files also run on Hugging Face Spaces (Gradio SDK) for accounts that have it.
 
 ## Files
 
