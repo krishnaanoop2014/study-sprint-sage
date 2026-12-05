@@ -2,3 +2,5 @@ gradio>=4.44
 groq>=0.13
 pydantic>=2.6
 matplotlib>=3.8
+pypdf>=4.0
+python-docx>=1.1

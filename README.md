@@ -10,20 +10,21 @@ pinned: false
 
 # Study Sprint with Sage
 
-A multi-agent tutor that turns a messy syllabus into an exam-ready study plan. It **asks the student what depends on what instead of guessing, runs a short warm-up chat to find their level, speaks in plain words, grades the idea rather than the vocabulary, and re-plans the dependency graph in real time when it finds a gap.**
+Talk to Sage like you would talk to a friend: *"I'm studying maths, science and English, my exam is in 5 days and I can study 2 hours a day."* Sage asks only what is missing, checks what you already know with three easy questions, and builds a **personal plan** with a tick box beside every topic. When you're ready, take a **test**: topics you get wrong are named and revision steps are added to your plan automatically.
 
 Built for the Zyrelyx Global AI Hackathon.
 
-**Try it in 10 seconds:** open the app, pick an example course, press **Watch a demo**. The AI answers the questions and plays a student, so you can watch the warm-up, the level summary, a live replan and the finished schedule with no typing.
+**Try it in 10 seconds:** open the app and press **▶ Watch a demo**. A simulated student does everything: chat, placement, ticking topics, asking Sage a question, taking a test and getting a revision plan. No typing needed.
 
-**Try it for real:** press **Start**, tell Sage about yourself, answer three short warm-up questions in your own words, and see your level (Beginner, Intermediate or Advanced) per topic before the sprint begins. Nothing is auto-filled in this mode.
+## What the student sees
 
-## The student journey
-
-1. **Your course.** Paste a syllabus, days until the exam, hours per day.
-2. **About you.** Confirm what must be learned first (the AI only proposes), rate how well you know each topic, choose a learning style (short, real-life examples, step by step), a goal (sets the pass mark), how you feel about the subject, and what the exam stresses.
-3. **Warm-up.** Three easy questions spread across the course. Sage replies after each one, then shows a summary: *you are Beginner here, Intermediate there, we start from here.* Topics where you already show real understanding are skipped and their hours go back to the reserve.
-4. **Study sprint.** One short question at a time, with a hint. Every question and answer is kept in a chat log. A weak answer triggers a replan.
+| Where | What |
+|---|---|
+| **Chat (left)** | Sage listens, asks one question about order ("does any topic need another first?"), asks 3 easy placement questions, then answers any question about the topics in plain words |
+| **My plan (right)** | A table with a tick box beside each topic, the student's level, time, the day it is scheduled, and a one-line reason why it got that time ("You said this is hard", "You already know this, so I skipped it") |
+| **Still to study** | Day-by-day list of what is left. It changes when topics are ticked or a test adds revision |
+| **Test** | One question per topic. The result table names each topic, the idea that was missed, and what to revise |
+| **📎 Upload (optional)** | Different schools have different syllabi. Upload a PDF, Word or text file and Sage plans, explains and tests from it |
 
 ## Why this is not a generic wrapper
 
@@ -31,51 +32,40 @@ The LLMs make *judgements*; deterministic code owns every *invariant*; and the *
 
 | Concern | LLM does | Code / student does |
 |---|---|---|
-| Curriculum | Splits the syllabus, *proposes* candidate prerequisite pairs with reasons | The student confirms or rejects each pair. Code validates, **breaks cycles**, **enforces the hour budget**, reserves 15% for remediation |
-| Placement | Writes the warm-up questions and a friendly summary | Code maps warm-up scores and self-ratings to Beginner / Intermediate / Advanced, never rates an untested topic Advanced, skips mastered topics, scales hours by level |
-| Language | Questions are one idea, at most 25 words, everyday words, adapted to the chosen style | Prompts are tested for these constraints |
-| Grading | Two independent judges (`gpt-oss-120b`, `gpt-oss-20b`) mark each idea covered / partial / missed, accepting simple words and short answers | Code computes the score, averages the judges, applies the goal-based pass mark, reports agreement |
-| Replanning | Designs a tiny practice step in plain words | **Graph surgery**: inserts the node, rewires prerequisites, funds hours from the reserve then trims low-importance topics, recomputes the schedule |
-| Reliability | n/a | Schema-constrained decoding, retries with backoff, model fallback, graceful degradation if one judge is down, a topic is flagged for a human tutor after 3 failed attempts |
+| Listening | Extracts topics, days, hours, name and "hard" topics from free text | Code decides what is still missing and asks only for that; defaults after 3 turns so it never nags |
+| Curriculum | Splits the subjects (or the uploaded syllabus) into topics | The student answers one question about order. Code validates, **breaks cycles**, **enforces the hour budget**, reserves 15% for revision |
+| Placement | Writes three easy questions in plain words | Code maps scores to Beginner / Intermediate / Advanced, never rates an untested topic Advanced, skips mastered topics, scales time by level |
+| Grading | Two independent judges (`gpt-oss-120b`, `gpt-oss-20b`) mark each idea covered / partial / missed, accepting short and simple answers | Code computes the score, averages the judges, applies the pass mark |
+| Revision | Designs a tiny revision step for the exact idea that was missed | **Graph surgery**: inserts the step, rewires prerequisites, funds hours from the reserve then trims low-importance topics, recomputes the schedule |
+| Reliability | n/a | Schema-constrained decoding, retries with backoff, model fallback, graceful degradation if one judge is down, a failed call never leaves a half-written chat |
 
 ## Architecture
 
 ```mermaid
 flowchart TD
-    U[Student: syllabus + days + hours/day] --> A1[Agent 1 · Syllabus Analyzer]
-    A1 -->|modules + candidate prerequisites| Q[About you: confirm prerequisites, comfort, style, goal, feeling]
-    Q --> W[Warm-up: 3 easy questions]
-    W --> J1[Judge · lenient idea-based grading]
-    J1 --> PL[Placement: Beginner / Intermediate / Advanced per topic]
-    PL --> G1[Guardrails: validate IDs, break cycles, enforce budget, skip mastered topics]
-    G1 --> O{Orchestrator}
-    O -->|next unlocked topic| A2[Agent 2 · Friendly Examiner]
-    A2 --> S[Student answer]
-    S --> JA[Judge A · gpt-oss-120b]
-    S --> JB[Judge B · gpt-oss-20b]
+    U[Student chats: topics, days, hours, optional upload] --> L[Agent 1 · Listener]
+    L --> M{Anything missing?}
+    M -->|yes| Q1[Ask only for what is missing]
+    Q1 --> L
+    M -->|no| P[Agent 1 · Planner: topics from text or uploaded syllabus]
+    P --> O1[One question: does any topic need another first?]
+    O1 --> C[3 easy placement questions]
+    C --> J1[Lenient judge]
+    J1 --> PL[Guardrails: level, skip known topics, cycles, budget]
+    PL --> PLAN[(Personal plan: ticks + reasons + schedule)]
+    PLAN --> T1[Student ticks topics] --> PLAN
+    PLAN --> QA[Agent 2 · Tutor: ask anything, uses the student's material]
+    PLAN --> TEST[Agent 2 · Test writer: one question per topic]
+    TEST --> JA[Judge A]
+    TEST --> JB[Judge B]
     JA --> SC[Deterministic scoring + consensus]
     JB --> SC
-    SC -->|score >= goal pass mark| OK[Mark mastered, unlock dependents]
-    SC -->|below pass mark| A3[Agent 3 · Remediation Designer]
-    A3 --> GS[Graph surgery: insert practice node, rewire, rebalance hours]
-    GS --> SCH[Recompute schedule]
-    OK --> O
-    SCH --> O
-    SC -->|3 failed attempts| FL[Flag for human tutor]
-    FL --> O
-    O --> T[(Chat log + execution trace + JSON export)]
+    SC -->|wrong| REV[Agent 3 · Revision designer]
+    REV --> GS[Graph surgery: insert step, rewire, rebalance hours]
+    GS --> PLAN
+    SC -->|right| OK[Topic marked done]
+    OK --> PLAN
 ```
-
-## Features
-
-- Four-step guided wizard with a friendly, professional design
-- Plain-language questions and feedback; lenient grading that understands short and simple answers
-- Personalisation: learning style, goal, feelings about the subject, comfort per topic, exam focus, teacher notes
-- Placement summary with a level per topic and where the sprint starts
-- Full conversation log (what Sage asked, what the student answered, Sage's feedback), included in the JSON export
-- Live learning map, day-by-day schedule that recomputes after every replan, exam readiness score
-- "Behind the scenes" panel: every agent call, model, latency, retries, tokens and guardrail event
-- Hands-free demo mode for judges
 
 ## Run locally
 
@@ -97,6 +87,6 @@ Create a Gradio Space, upload these files, and add `GROQ_API_KEY` under *Setting
 
 ## Files
 
-- `engine.py`: LLM gateway, schemas, guardrails, placement, agents, orchestrator
-- `app.py`: Gradio interface (wizard, chat log, learning map)
-- `test_engine.py`: tests for guardrails, questionnaire, placement, simple-language prompts and a full mocked autopilot sprint
+- `engine.py`: LLM gateway, schemas, guardrails, conversation flow, tests and revision loop
+- `app.py`: Gradio interface (chat, plan table with ticks, tabs, upload)
+- `test_engine.py`: 20 tests covering intake, ordering, placement, ticks, uploads, tests, revision and the full demo
