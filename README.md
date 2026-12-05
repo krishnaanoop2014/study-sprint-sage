@@ -14,6 +14,8 @@ Talk to Sage like you would talk to a friend: *"I'm studying maths, science and 
 
 Built for the Zyrelyx Global AI Hackathon.
 
+**Live demo:** https://study-sprint-sage.onrender.com/ (free hosting sleeps when idle, so the first load can take about a minute)
+
 **Try it in 10 seconds:** open the app and press **▶ Watch a demo**. A simulated student does everything: chat, placement, ticking topics, asking Sage a question, taking a test and getting a revision plan. No typing needed.
 
 ## What the student sees
